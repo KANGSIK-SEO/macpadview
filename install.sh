@@ -21,6 +21,29 @@ log="$work/install.log"
 
 stop() { printf '\n멈췄어요: %s\n' "$1" >&2; exit 1; }
 
+# 만들기에 실패하면, 뒤에 이어지는 오류 말고 맨 처음 오류와 개발 도구 버전을 보여 준다.
+# 버전과 파일 이름을 읽기만 하고 아무것도 바꾸지 않는다.
+explain_failure() {
+    tools=$(xcode-select -p 2>/dev/null || true)
+    printf '\n=== 여기부터 복사하세요 ===\n'
+    echo "macOS: $(sw_vers -productVersion) ($(sw_vers -buildVersion 2>/dev/null || true)) $(uname -m)"
+    echo "개발 도구 위치: $tools"
+    echo "개발 도구 버전: $(pkgutil --pkg-info=com.apple.pkg.CLTools_Executables 2>/dev/null | sed -n 's/^version: //p')"
+    echo "swift: $(xcrun swiftc --version 2>/dev/null | head -n 1)"
+    echo "SDK: $(xcrun --sdk macosx --show-sdk-version 2>/dev/null || true) $(xcrun --sdk macosx --show-sdk-path 2>/dev/null || true)"
+    echo "있는 SDK: $(ls "$tools/SDKs" 2>/dev/null | tr '\n' ' ')"
+    echo "swift 폴더: $(ls "$tools/usr/include/swift" 2>/dev/null | grep modulemap | tr '\n' ' ')"
+    echo "처음 오류:"
+    grep -n 'error:' "$log" | grep -v 'could not build module' | head -n 6 || true
+    grep -n 'could not build module' "$log" | head -n 2 || true
+    echo "=== 여기까지 ==="
+    if grep -q "redefinition of module 'SwiftBridging'" "$log"; then
+        echo "까닭: 맥의 Apple 개발 도구 안에 같은 내용의 파일이 두 개 있어서 멈췄어요. 업데이트하다가 옛 파일이 남은 경우예요."
+    elif grep -q 'SDK is not supported by the compiler' "$log"; then
+        echo "까닭: Apple 개발 도구 안의 두 부분(swift와 SDK)이 서로 다른 버전이라 멈췄어요."
+    fi
+}
+
 [ "$(uname -s)" = Darwin ] || stop "이 설치는 맥에서만 돼요."
 version=$(sw_vers -productVersion)
 [ "${version%%.*}" -ge 14 ] || stop "macOS 14 이상이 필요해요. 지금은 $version 이에요."
@@ -43,8 +66,8 @@ else
     # 받은 것이 검토한 버전과 똑같은지 확인한다.
     [ "$(git -C "$src" rev-parse HEAD)" = "$COMMIT" ] || stop "받은 iMirror가 정해 둔 버전과 달라요."
     if ! IMIRROR_INSTALL_DIR="$apps" bash "$src/install.sh" --no-open >"$log" 2>&1; then
-        tail -n 15 "$log" >&2
-        stop "iMirror를 만들지 못했어요. 위에 나온 글을 클로드에게 그대로 보내 주세요."
+        explain_failure >&2
+        stop "iMirror를 만들지 못했어요. '=== 여기부터' 아래를 복사해서 클로드에게 보내 주세요."
     fi
     echo "$COMMIT" > "$mark"
     rm -rf "$HOME/.cache/macpadview/iMirror-$COMMIT"

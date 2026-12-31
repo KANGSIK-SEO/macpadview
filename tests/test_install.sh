@@ -13,11 +13,15 @@ fake uname 'echo Darwin'
 fake sw_vers 'echo "${VER:-26.2}"'
 fake xcode-select 'echo "xcode-select $*" >> "$LOG"; [ "$1" = -p ] && [ "${NOTOOLS:-0}" = 0 ]'
 fake defaults 'echo "defaults $*" >> "$LOG"; [ "$1" = write ] || [ "${NAMED:-0}" = 1 ]'
+fake xcrun 'case "$*" in *swiftc*) echo "Apple Swift version 6.9 (가짜)" ;; *show-sdk-version) echo 26.9 ;; *) echo /fake/MacOSX.sdk ;; esac'
+fake pkgutil 'echo "version: 26.9.0.0.1"'
+export FAILLOG="$t/faillog"
+{ echo "x.modulemap:13:8: error: redefinition of module 'SwiftBridging'"; i=0; while [ $i -lt 40 ]; do echo "y.h:4:9: error: could not build module 'Cocoa'"; i=$((i+1)); done; } > "$FAILLOG"
 # 받은 iMirror의 install.sh는 실행하지 않고, 불렸는지와 들어 있는 파일만 본다.
 fake bash 'case "$1" in */iMirror-*/install.sh)
   [ -f "$1" ] || exit 9
   echo "build dir=$IMIRROR_INSTALL_DIR args=$2" >> "$LOG"
-  [ "${BUILDFAIL:-0}" = 1 ] && { echo "error: 만들기 실패 예"; exit 1; }
+  [ "${BUILDFAIL:-0}" = 1 ] && { cat "$FAILLOG"; exit 1; }
   mkdir -p "$IMIRROR_INSTALL_DIR/iMirror.app" ;;
 *) exec "$REAL_BASH" "$@" ;; esac'
 
@@ -27,7 +31,10 @@ bad() { echo "FAIL $1"; printf '%s\n' "$out"; cat "$LOG"; exit 1; }
 
 run VER=13.7; [ $rc = 1 ] && [ ! -e "$h/.claude" ] && ok "오래된 macOS면 멈춘다" || bad old
 run NOTOOLS=1; [ $rc = 1 ] && grep -q -- '--install' "$LOG" && ok "개발 도구가 없으면 설치 창을 띄우고 멈춘다" || bad tools
-run BUILDFAIL=1; [ $rc = 1 ] && [ ! -e "$h/.claude" ] && printf '%s' "$out" | grep -q '만들기 실패 예' && ok "만들기에 실패하면 이유를 보여 준다" || bad fail
+run BUILDFAIL=1; [ $rc = 1 ] && [ ! -e "$h/.claude" ] && printf '%s' "$out" | grep -q "1:.*redefinition of module 'SwiftBridging'" && ok "만들기에 실패하면 맨 처음 오류를 보여 준다" || bad fail
+printf '%s' "$out" | grep -q 'swift: Apple Swift version 6.9' && printf '%s' "$out" | grep -q '까닭: 맥의 Apple 개발 도구' && ok "개발 도구 버전과 까닭을 말한다" || bad why
+echo "z.swift:1: error: 처음 보는 오류" > "$FAILLOG"
+run BUILDFAIL=1; [ $rc = 1 ] && printf '%s' "$out" | grep -q '처음 보는 오류' && ! printf '%s' "$out" | grep -q '까닭:' && ok "모르는 오류는 까닭을 지어내지 않는다" || bad unknown
 run A=1; [ $rc = 0 ] && grep -q "build dir=$h/Applications args=--no-open" "$LOG" && [ -x "$h/.claude/skills/padview/scripts/pad.sh" ] && ok "받아서 만들고 스킬을 넣는다" || bad first
 grep -q 'write com.erniu.imirror receiverName PadView' "$LOG" && ok "iPad 목록 이름을 PadView로 정한다" || bad name
 [ -z "$(ls -d "$h"/.cache/macpadview/iMirror-* 2>/dev/null)" ] && ok "만들고 남은 폴더를 치운다" || bad clean
