@@ -1,52 +1,60 @@
 #!/bin/sh
-# 맥에서 케이블로 연결한 iPad 화면을 QuickTime Player 창에 띄우고, 그 창만 한 장 찍는다.
-#   pad.sh open   QuickTime Player의 동영상 녹화 창을 연다 (녹화는 하지 않는다)
-#   pad.sh snap   그 창을 찍어 ~/.cache/padview/pad.png 에 저장한다
-#   pad.sh close  저장한 그림을 지운다
+# 맥에서 무선으로 받은 iPad 화면(iMirror 앱의 창)을 한 장 찍는다.
+#   pad.sh open   iMirror를 켜고, iPad에서 고를 이름을 알려 준다
+#   pad.sh snap   미러링 창만 찍어 ~/.cache/padview/pad.png 에 저장한다
+#   pad.sh close  저장한 그림을 지우고 iMirror를 끈다
 # 첫 줄에 결과 이름(READY, OK, NO_WINDOW ...)을 출력한다. 뜻은 SKILL.md에 있다.
 set -u
 
 here=$(cd "$(dirname "$0")" && pwd)
+id=com.erniu.imirror
 dir="$HOME/.cache/padview"
 shot="$dir/pad.png"
 max=2000
 
 [ "$(uname -s)" = Darwin ] || { echo "NOT_MAC"; exit 2; }
 
-cable() {
-    # 충전만 되는 케이블이면 iPad가 여기에 나오지 않는다.
-    if ioreg -p IOUSB -w0 2>/dev/null | grep -q 'iPad'; then echo "CABLE yes"; else echo "CABLE no"; fi
+running() { pgrep -x iMirror >/dev/null 2>&1; }
+
+find_app() {
+    for app in "$HOME/Applications/iMirror.app" "/Applications/iMirror.app"; do
+        [ -d "$app" ] && return 0
+    done
+    return 1
 }
 
-find_windows() {
-    ids=$(osascript -l JavaScript "$here/windows.js" 2>/dev/null) && return 0
-    # 창 목록을 못 읽는 macOS라면 QuickTime Player에 직접 물어본다. 꺼져 있을 때 켜지는 않는다.
-    pgrep -x 'QuickTime Player' >/dev/null 2>&1 || { ids=; return 0; }
-    ids=$(osascript -e 'tell application "QuickTime Player" to get id of front window' 2>/dev/null) || ids=
+print_name() {
+    # iPad의 화면 미러링 목록에 나오는 이름. 뒤의 네 글자는 맥마다 다르고, 처음 켤 때 정해진다.
+    base=$(defaults read "$id" receiverName 2>/dev/null) || base=iMirror
+    tag=$(defaults read "$id" installationTag 2>/dev/null) || tag=
+    if [ -n "$tag" ]; then echo "NAME $base-$tag"; else echo "NAME $base"; fi
 }
 
 case "${1:-}" in
 open)
-    find_windows
-    if [ -n "$ids" ]; then echo "READY already_open"; cable; exit 0; fi
-    if osascript -e 'tell application "QuickTime Player"' -e 'activate' \
-                 -e 'new movie recording' -e 'end tell' >/dev/null 2>&1; then
-        echo "READY opened"
-    else
-        # 자동화 허용을 안 한 경우: 앱만 열고 메뉴는 사용자가 누른다.
-        open -a 'QuickTime Player' || { echo "NO_QUICKTIME"; exit 3; }
-        echo "OPEN_MENU_BY_HAND"
-    fi
-    cable
+    find_app || { echo "NOT_INSTALLED"; exit 3; }
+    # 이미 켜져 있을 때 다시 열면 영어 안내 창이 뜨므로 그냥 둔다.
+    if running; then echo "READY already_running"; print_name; exit 0; fi
+    open "$app" || { echo "OPEN_FAILED"; exit 3; }
+    tries=0
+    until running; do
+        tries=$((tries + 1))
+        [ "$tries" -gt 20 ] && { echo "OPEN_FAILED"; exit 3; }
+        sleep 0.5
+    done
+    sleep 1
+    echo "READY opened"
+    print_name
     ;;
 snap)
-    find_windows
-    if [ -z "$ids" ]; then echo "NO_WINDOW"; cable; exit 3; fi
-    id=$(printf '%s\n' "$ids" | head -n 1)
-    case "$id" in *[!0-9]*) echo "NO_WINDOW"; exit 3 ;; esac
+    running || { echo "NOT_RUNNING"; exit 3; }
+    ids=$(osascript -l JavaScript "$here/windows.js" 2>/dev/null) || { echo "WINDOW_LIST_FAILED"; exit 5; }
+    if [ -z "$ids" ]; then echo "NO_WINDOW"; print_name; exit 3; fi
+    win=$(printf '%s\n' "$ids" | head -n 1)
+    case "$win" in *[!0-9]*) echo "WINDOW_LIST_FAILED"; exit 5 ;; esac
     mkdir -p "$dir" && chmod 700 "$dir" || exit 1
     rm -f "$shot"
-    screencapture -x -o "-l$id" "$shot" 2>/dev/null
+    screencapture -x -o "-l$win" "$shot" 2>/dev/null
     if [ ! -s "$shot" ]; then echo "NO_PERMISSION"; exit 4; fi
     chmod 600 "$shot"
     # 너무 크면 줄인다. sips -Z는 작은 그림을 키우기도 하므로 클 때만 쓴다.
@@ -58,7 +66,8 @@ snap)
     ;;
 close)
     rm -f "$shot"
-    echo "CLEARED"
+    if running; then pkill -x iMirror; fi
+    echo "CLOSED"
     ;;
 *)
     echo "usage: pad.sh open|snap|close" >&2

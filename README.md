@@ -10,28 +10,40 @@ iPad 화면을 맥에 띄워 두고 "필기 확인해 봐"라고 하면, 클로�
 
 ## 준비물
 
-- 맥과 iPad
-- 둘을 잇는 USB 케이블 (충전만 되는 케이블은 안 돼요)
+- macOS 14 이상인 맥과 iPad. 케이블은 필요 없어요.
+- 맥과 iPad가 **같은 와이파이**에 있어야 해요.
 - [Claude Code](https://code.claude.com/docs/en/overview): 터미널이나 Claude 앱의 Code 탭. 일반 채팅에서는 안 됩니다.
 
 ## 설치 (한 번만)
 
-맥에서 **터미널**을 열고 아래를 붙여 넣은 뒤 Enter를 누르세요.
+맥에서 **터미널**을 열고 아래를 붙여 넣은 뒤 Enter를 누르세요. 처음에는 앱을 직접 만드느라 시간이 좀 걸려요.
 
 ```bash
 git clone https://github.com/KANGSIK-SEO/macpadview.git ~/macpadview
-mkdir -p ~/.claude/skills
-cp -R ~/macpadview/.claude/skills/padview ~/.claude/skills/
+bash ~/macpadview/install.sh
+```
+
+이미 설치했다면 이 한 줄로 새 버전이 됩니다.
+
+```bash
+git -C ~/macpadview pull && bash ~/macpadview/install.sh
 ```
 
 그다음 Claude Code를 껐다가 다시 여세요. Claude 앱이라면 Code 탭에서 실행 위치를 **Local**로 고릅니다.
 
+### 무엇이 설치되나요?
+
+- **iMirror:** iPad 화면을 맥의 창으로 받는 무료 앱이에요. [공개된 코드](https://github.com/erniu96/iMirror)의 1.2.1 버전을 이 맥에서 직접 만들어 홈 폴더의 `Applications`에 넣습니다. 개인 개발자가 만든 앱이고 Apple의 확인을 받은 앱은 아니에요.
+- **클로드 스킬:** `~/.claude/skills/padview`에 들어갑니다.
+- 만드는 동안 iMirror가 쓰는 OpenSSL 코드를 공식 GitHub에서 받습니다. 맥에 Apple 개발 도구가 없으면 설치 창이 뜹니다.
+
 ## 쓰는 법
 
-1. iPad를 케이블로 맥에 연결하고 잠금을 푸세요. **이 컴퓨터를 신뢰하겠습니까?**가 나오면 **신뢰**를 누릅니다.
-2. 클로드에게 **"패드뷰 켜줘"**라고 하세요. QuickTime Player 창이 열립니다.
-3. 창의 녹화 버튼 옆 **작은 화살표**를 누르고 **카메라**에서 iPad를 고르세요. 녹화 버튼은 누르지 않아도 됩니다.
-4. iPad에 쓰고 **"필기 확인해 봐"**라고 물어보세요.
+1. 클로드에게 **"패드뷰 켜줘"**라고 하세요. 처음에 맥이 로컬 네트워크를 물으면 **허용**을 누릅니다.
+2. iPad에서 **제어 센터 > 화면 미러링**을 누르고 **PadView-○○○○**를 고르세요. 뒤의 네 글자는 맥마다 달라요.
+3. 처음에는 맥에 뜬 네 자리 숫자를 iPad에 넣으세요. 다음부터는 묻지 않아요.
+4. 창이 크면 모서리를 끌어 줄이고 옆으로 옮기세요.
+5. iPad에 쓰고 **"필기 확인해 봐"**라고 물어보세요.
 
 이렇게도 물어볼 수 있어요.
 
@@ -39,27 +51,26 @@ cp -R ~/macpadview/.claude/skills/padview ~/.claude/skills/
 - "가운데에 4x를 추가했어. 이제 맞아?"
 - "다음 단계로 갈 힌트 하나만 줘."
 
-끝나면 **"패드뷰 꺼줘"**라고 하고 QuickTime 창을 닫으세요.
-
-## 처음에 나오는 허용 창
-
-- **화면 기록:** 클로드가 QuickTime 창을 찍을 때 필요해요. **시스템 설정 > 개인정보 보호 및 보안 > 화면 및 시스템 오디오 녹음**에서 지금 쓰는 앱(터미널 또는 Claude)을 켜고, 그 앱을 다시 여세요.
-- **카메라:** QuickTime Player가 iPad 화면을 받을 때 필요해요.
-- **QuickTime Player 제어:** 창을 대신 열어 주려고 묻습니다. 거절해도 직접 **파일 > 새로운 동영상 녹화**를 누르면 됩니다.
+끝나면 **"패드뷰 꺼줘"**라고 하세요. 앱이 꺼지고 미러링도 끝납니다.
 
 ## 안 될 때
 
-- **내 얼굴이 보여요:** 맥 카메라가 선택된 상태예요. 화살표를 눌러 iPad로 바꾸세요.
-- **카메라 목록에 iPad가 없어요:** iPad 잠금을 풀고 케이블을 다시 꽂으세요. 그래도 없으면 데이터 전송이 되는 케이블로 바꿔 보세요.
+- **화면을 못 찍는다고 해요:** **시스템 설정 > 개인정보 보호 및 보안 > 화면 및 시스템 오디오 녹음**에서 지금 쓰는 앱(터미널 또는 Claude)을 켜고, 그 앱을 다시 여세요.
+- **iPad 목록에 PadView가 없어요:** 같은 와이파이인지 보고, 같은 메뉴의 **로컬 네트워크**에서 iMirror가 켜져 있는지 확인하세요. VPN은 끄고, 손님용 와이파이는 피하세요. 그래도 없으면 **시스템 설정 > 일반 > AirDrop 및 Handoff**의 **AirPlay 수신 모드**를 켜 보세요. 일부 macOS에서는 이것이 켜져 있어야 합니다.
+- **iPad 화면이 맥 화면을 다 덮어요:** 맥 자체 이름을 고른 거예요. 미러링을 끊고 PadView로 시작하는 이름을 고르세요.
 - **"패드뷰 켜줘"를 못 알아들어요:** Claude Code에서 `/padview 켜줘`라고 입력하세요.
 - **글씨를 잘못 읽어요:** iPad에서 그 부분을 확대하고 다시 물어보세요.
-- **무선으로 쓰고 싶어요:** 맥의 AirPlay로 받으면 iPad 화면이 맥 화면 전체를 덮어서 클로드에게 말을 걸기 어려워요. 그래서 케이블을 씁니다.
 
 ## 내 화면은 어디로 가나요?
 
-- "확인해 봐"라고 할 때만 QuickTime 창 하나를 찍습니다. 맥 화면 전체는 찍지 않아요.
+- "확인해 봐"라고 할 때만 미러링 창 하나를 찍습니다. 맥 화면 전체는 찍지 않아요.
 - 찍은 그림은 클로드가 읽도록 Anthropic으로 보내집니다. 알림이나 비밀번호가 보이지 않게 해 주세요.
 - 맥에는 마지막 한 장만 `~/.cache/padview`에 남고, "패드뷰 꺼줘"라고 하면 지웁니다.
+- 새 기기는 맥에 뜬 숫자를 넣어야 연결돼서, 같은 와이파이의 다른 사람이 마음대로 화면을 띄울 수 없어요.
+
+## 지우기
+
+"패드뷰 꺼줘"라고 한 뒤, 홈 폴더의 `Applications/iMirror.app`, `~/.claude/skills/padview`, `~/macpadview` 폴더를 지우세요.
 
 ## 윈도우에서 쓰기
 
@@ -75,7 +86,7 @@ Copy-Item -Recurse -Force $HOME\macpadview\.claude\skills\padview $HOME\.claude\
 
 ## 만든 사람과 라이선스
 
-- 원작: [PadView](https://github.com/1st0Groom/PadView), 1st0Groom. 원작은 [AirScreen](https://github.com/donerfolk/airscreen)과 [UxPlay](https://github.com/FDH2/UxPlay)를 바탕으로 합니다.
+- 원작: [PadView](https://github.com/1st0Groom/PadView), 1st0Groom. 맥에서 화면을 받는 앱은 [iMirror](https://github.com/erniu96/iMirror)(GPL-3.0, erniu96)이고, 이 저장소에 넣지 않고 설치할 때 받습니다. 원작은 [AirScreen](https://github.com/donerfolk/airscreen)과 [UxPlay](https://github.com/FDH2/UxPlay)를 바탕으로 합니다.
 - 이 버전에서 바꾼 것: [CHANGES.md](CHANGES.md)
 - 라이선스: 원작과 같은 [GPL-3.0](LICENSE). 보증은 없습니다.
 
