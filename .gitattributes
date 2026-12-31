@@ -1,3 +1,4 @@
 install.ps1 -text
 distribution/padview/** -text
 distribution/Setup-Skill.cmd -text
+*.sh text eol=lf
