@@ -7,11 +7,13 @@ t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
 mkdir "$t/bin" "$t/home dir"
 export LOG="$t/log" REAL_BASH="$(command -v bash)"
 h="$t/home dir"
+export TOOLS="$t/dev tools"; maps="$TOOLS/usr/include/swift"; mkdir -p "$maps"
 
 fake() { printf '#!/bin/sh\n%s\n' "$2" > "$t/bin/$1"; chmod +x "$t/bin/$1"; }
 fake uname 'echo Darwin'
+fake sudo 'echo "sudo $*" >> "$LOG"; exit 1'
 fake sw_vers 'echo "${VER:-26.2}"'
-fake xcode-select 'echo "xcode-select $*" >> "$LOG"; [ "$1" = -p ] && [ "${NOTOOLS:-0}" = 0 ]'
+fake xcode-select 'echo "xcode-select $*" >> "$LOG"; [ "$1" = -p ] && [ "${NOTOOLS:-0}" = 0 ] && echo "$TOOLS"'
 fake defaults 'echo "defaults $*" >> "$LOG"; [ "$1" = write ] || [ "${NAMED:-0}" = 1 ]'
 fake xcrun 'case "$*" in *swiftc*) echo "Apple Swift version 6.9 (가짜)" ;; *show-sdk-version) echo 26.9 ;; *) echo /fake/MacOSX.sdk ;; esac'
 fake pkgutil 'echo "version: 26.9.0.0.1"'
@@ -31,6 +33,13 @@ bad() { echo "FAIL $1"; printf '%s\n' "$out"; cat "$LOG"; exit 1; }
 
 run VER=13.7; [ $rc = 1 ] && [ ! -e "$h/.claude" ] && ok "오래된 macOS면 멈춘다" || bad old
 run NOTOOLS=1; [ $rc = 1 ] && grep -q -- '--install' "$LOG" && ok "개발 도구가 없으면 설치 창을 띄우고 멈춘다" || bad tools
+# 옛 파일이 남은 경우: 두 파일이 모두 SwiftBridging을 정의할 때만 멈춘다
+echo 'module SwiftBridging {}' > "$maps/bridging.modulemap"; echo 'module SwiftBridging {}' > "$maps/module.modulemap"
+run A=1; [ $rc = 1 ] && printf '%s' "$out" | grep -qF "sudo mv \"$maps/module.modulemap\" \"$maps/module.modulemap.old\"" && ! grep -q '^build\|^sudo' "$LOG" && [ -e "$maps/module.modulemap" ] && ok "옛 파일이 남았으면 받기 전에 멈추고 방법만 알려 준다" || bad leftover
+mv "$maps/module.modulemap" "$maps/module.modulemap.old"
+run BUILDFAIL=1; [ $rc = 1 ] && grep -q '^build' "$LOG" && ok "이름을 바꾸면 다음 단계로 넘어간다" || bad renamed
+echo 'module Other {}' > "$maps/module.modulemap"
+run BUILDFAIL=1; [ $rc = 1 ] && grep -q '^build' "$LOG" && ok "다른 내용의 파일이면 막지 않는다" || bad other
 run BUILDFAIL=1; [ $rc = 1 ] && [ ! -e "$h/.claude" ] && printf '%s' "$out" | grep -q "1:.*redefinition of module 'SwiftBridging'" && ok "만들기에 실패하면 맨 처음 오류를 보여 준다" || bad fail
 printf '%s' "$out" | grep -q 'swift: Apple Swift version 6.9' && printf '%s' "$out" | grep -q '까닭: 맥의 Apple 개발 도구' && ok "개발 도구 버전과 까닭을 말한다" || bad why
 echo "z.swift:1: error: 처음 보는 오류" > "$FAILLOG"

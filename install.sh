@@ -38,10 +38,36 @@ explain_failure() {
     grep -n 'could not build module' "$log" | head -n 2 || true
     echo "=== 여기까지 ==="
     if grep -q "redefinition of module 'SwiftBridging'" "$log"; then
-        echo "까닭: 맥의 Apple 개발 도구 안에 같은 내용의 파일이 두 개 있어서 멈췄어요. 업데이트하다가 옛 파일이 남은 경우예요."
+        echo "까닭: 맥의 Apple 개발 도구 안에 같은 것을 정하는 파일이 두 개 있어서 멈췄어요."
     elif grep -q 'SDK is not supported by the compiler' "$log"; then
         echo "까닭: Apple 개발 도구 안의 두 부분(swift와 SDK)이 서로 다른 버전이라 멈췄어요."
     fi
+}
+
+# Apple 개발 도구를 업데이트할 때 옛 module.modulemap이 남으면, 새 bridging.modulemap과 겹쳐서
+# Swift로 아무 맥 앱도 만들 수 없다. 두 파일이 모두 SwiftBridging을 정의할 때만 그렇다고 본다.
+# 관리자 암호가 필요한 일이라 여기서 고치지 않고, 되돌릴 수 있는 명령을 보여 주기만 한다.
+stop_if_leftover() {
+    dir="$(xcode-select -p)/usr/include/swift"
+    old="$dir/module.modulemap"
+    for file in "$old" "$dir/bridging.modulemap"; do
+        grep -q 'module SwiftBridging' "$file" 2>/dev/null || return 0
+    done
+    cat >&2 <<HELP
+
+Apple 개발 도구를 업데이트할 때 옛 파일 하나가 남아서, 지금은 앱을 만들 수 없어요.
+아래 한 줄을 붙여 넣으면 그 파일의 이름만 바꿔 둡니다. 지우지 않아요.
+맥 암호를 물으면 입력하세요. 입력하는 동안 글자가 안 보이는 게 정상이에요.
+
+sudo mv "$old" "$old.old"
+
+그다음 이 설치 명령을 다시 실행하세요.
+
+bash "$here/install.sh"
+
+(되돌리려면: sudo mv "$old.old" "$old")
+HELP
+    exit 1
 }
 
 [ "$(uname -s)" = Darwin ] || stop "이 설치는 맥에서만 돼요."
@@ -56,6 +82,7 @@ mkdir -p "$work"
 if [ -d "$app" ] && [ "$(cat "$mark" 2>/dev/null || true)" = "$COMMIT" ]; then
     echo "1/2 iMirror는 이미 설치돼 있어요."
 else
+    stop_if_leftover
     echo "1/2 iMirror를 받아서 만들고 있어요. 처음에는 시간이 좀 걸려요. 이 창을 닫지 마세요."
     if [ "$(git -C "$src" rev-parse HEAD 2>/dev/null || true)" != "$COMMIT" ]; then
         mkdir -p "$src"
