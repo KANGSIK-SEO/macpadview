@@ -31,7 +31,10 @@ explain_failure() {
     echo "개발 도구 버전: $(pkgutil --pkg-info=com.apple.pkg.CLTools_Executables 2>/dev/null | sed -n 's/^version: //p')"
     echo "swift: $(xcrun swiftc --version 2>/dev/null | head -n 1)"
     echo "SDK: $(xcrun --sdk macosx --show-sdk-version 2>/dev/null || true) $(xcrun --sdk macosx --show-sdk-path 2>/dev/null || true)"
+    # 아래 두 줄의 ls는 사람이 읽을 이름만 보여 주므로 특수한 파일 이름을 걱정하지 않는다.
+    # shellcheck disable=SC2012
     echo "있는 SDK: $(ls "$tools/SDKs" 2>/dev/null | tr '\n' ' ')"
+    # shellcheck disable=SC2010
     echo "swift 폴더: $(ls "$tools/usr/include/swift" 2>/dev/null | grep modulemap | tr '\n' ' ')"
     echo "처음 오류:"
     grep -n 'error:' "$log" | grep -v 'could not build module' | head -n 6 || true

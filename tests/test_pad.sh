@@ -1,6 +1,7 @@
 #!/bin/sh
 # pad.sh를 맥 없이 확인한다. 맥 명령(osascript, screencapture ...)은 가짜로 바꿔 끼운다.
 #   sh tests/test_pad.sh
+# shellcheck disable=SC2016  # 작은따옴표 안의 $는 가짜 명령이 실행될 때 풀린다
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 pad="$root/.claude/skills/padview/scripts/pad.sh"
@@ -54,6 +55,7 @@ no screencapture "찍었음"
 check "그 창만 찍는다" "OK $shot" 0 WINS=345
 grep -q -- "screencapture -x -o -l345 $shot" "$LOG"
 no 'sips -Z' "작은 그림을 바꿈"
+# shellcheck disable=SC2012  # 권한 글자만 본다 (stat은 맥과 리눅스의 옵션이 다르다)
 [ "$(ls -ld "$HOME/.cache/padview" | cut -c1-10)" = drwx------ ]
 check "큰 그림은 줄인다" "OK $shot" 0 WINS=345 W=2100 H=2900
 grep -q -- 'sips -Z 2000' "$LOG"

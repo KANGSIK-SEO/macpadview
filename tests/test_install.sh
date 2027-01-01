@@ -1,11 +1,13 @@
 #!/bin/sh
 # install.sh를 맥 없이 확인한다. iMirror는 GitHub에서 실제로 받지만, 만드는 단계는 가짜로 바꾼다.
 #   sh tests/test_install.sh   (인터넷 필요)
+# shellcheck disable=SC2015,SC2016  # ok는 실패하지 않아 A && ok || bad로 써도 되고, 작은따옴표 안의 $는 가짜 명령에서 풀린다
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
 mkdir "$t/bin" "$t/home dir"
-export LOG="$t/log" REAL_BASH="$(command -v bash)"
+REAL_BASH=$(command -v bash)
+export LOG="$t/log" REAL_BASH
 h="$t/home dir"
 export TOOLS="$t/dev tools"; maps="$TOOLS/usr/include/swift"; mkdir -p "$maps"
 
